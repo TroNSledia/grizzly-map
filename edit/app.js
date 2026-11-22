@@ -32344,6 +32344,33 @@ var require_app = __commonJS({
     window.GZEdit = {
       current: () => current ? { name: current.name, text: view ? view.state.doc.toString() : current.content || "" } : null,
       checkLua: (name, text) => luaCompiles(name, text),
+      // для ИИ-помощника (ai.js) и игрового моста: список, чтение, запись, открытие файлов редактора
+      list: async () => (await listFiles()).map((f) => ({ name: f.name, size: (f.content || "").length, updatedAt: f.updatedAt })),
+      read: async (name2) => {
+        if (current && current.name === name2 && view) return view.state.doc.toString();
+        const f = await getByName(name2);
+        return f ? f.content || "" : null;
+      },
+      write: async (name2, text) => {
+        name2 = sanitizeName(name2);
+        if (!name2) throw new Error("\u043f\u0443\u0441\u0442\u043e\u0435 \u0438\u043c\u044f \u0444\u0430\u0439\u043b\u0430");
+        if (current && current.name === name2 && view) {
+          view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: text } });
+          await saveCurrent(true);
+          return { name: name2, opened: true };
+        }
+        await writeRoleFile(name2, text);
+        await refreshList();
+        return { name: name2, opened: false };
+      },
+      open: async (name2) => {
+        if (dirty) await saveCurrent(true);
+        const f = await getByName(name2);
+        if (!f) return false;
+        await openFile2(f.id);
+        return true;
+      },
+      toast: (m) => toast(m),
     };
     buildLangTabs();
     refreshList();

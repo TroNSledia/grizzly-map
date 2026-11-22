@@ -4,11 +4,13 @@
   "use strict";
   var API = "https://grizzly.kuzea1945.workers.dev";
   var tg = window.Telegram && window.Telegram.WebApp;
-  function initData() { return tg && tg.initData ? tg.initData : ""; }
+  // в игре (MTA) вместо Worker — мост к серверу GRIZZLY AI (mta-bridge.js задаёт window.GZServer)
+  function initData() { return window.GZServer ? "mta" : (tg && tg.initData ? tg.initData : ""); }
 
   // запрос как у /editor: text/plain (без CORS-preflight), длинный текст — кусками
   function parts(t) { var a = []; for (var i = 0; i < t.length; i += 15000) a.push(t.slice(i, i + 15000)); return a.length ? a : [""]; }
   async function call(req) {
+    if (window.GZServer) return window.GZServer.call(req);
     var ac = new AbortController(), timer = setTimeout(function () { ac.abort(); }, 30000);
     try {
       var r = await fetch(API, { method: "POST", headers: { "content-type": "text/plain" }, body: JSON.stringify({ initData: initData(), req: req }), signal: ac.signal });
